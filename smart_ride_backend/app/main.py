@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.database import Base, SessionLocal, engine
 from app.models import Driver, Ride, User  # noqa: F401 — register models
+from app.routes.driver_routes import router as driver_router
 from app.routes.ride_routes import router as ride_router
 from app.routes.user_routes import router as user_router
 from app.seed import seed_drivers
@@ -35,6 +36,7 @@ app.add_middleware(
 )
 
 app.include_router(user_router)
+app.include_router(driver_router)
 app.include_router(ride_router)
 
 

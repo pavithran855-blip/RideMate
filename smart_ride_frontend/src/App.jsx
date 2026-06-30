@@ -1,6 +1,9 @@
 import { useState, useEffect, useMemo } from "react";
 import { api } from "./api";
 import RideMap from "./components/RideMap";
+import DriverLogin from "./components/DriverLogin";
+import DriverRegister from "./components/DriverRegister";
+import DriverDashboard from "./components/DriverDashboard";
 import { getPlaceCoord, findNearestPlace, normalizePlaces } from "./utils/places";
 import "./App.css";
 
@@ -21,31 +24,37 @@ const RIDE_TYPES = [
 function App() {
   const [page, setPage] = useState("home");
   const [user, setUser] = useState(null);
+  const [userType, setUserType] = useState("user"); // 'user' or 'driver'
 
   useEffect(() => {
     const stored = localStorage.getItem("user");
+    const storedType = localStorage.getItem("userType") || "user";
     if (stored) {
       setUser(JSON.parse(stored));
-      setPage("dashboard");
+      setUserType(storedType);
+      setPage(storedType === "driver" ? "driver-dashboard" : "dashboard");
     }
   }, []);
 
   const handleLogout = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
+    localStorage.removeItem("userType");
     setUser(null);
+    setUserType("user");
     setPage("home");
   };
 
   const isLoggedIn = !!user;
-  const hideNavAuth = page === "login" || page === "register";
+  const isDriver = userType === "driver";
+  const hideNavAuth = ["login", "register", "driver-login", "driver-register", "forgot-password"].includes(page);
 
   return (
     <div className="app">
       <nav className="navbar">
-        <div className="logo" onClick={() => setPage(isLoggedIn ? "dashboard" : "home")} style={{ cursor: "pointer" }}>
+        <div className="logo" onClick={() => setPage(isLoggedIn ? (isDriver ? "driver-dashboard" : "dashboard") : "home")} style={{ cursor: "pointer" }}>
           <div className="logo-icon">🛵</div>
-          RideMate
+          RideMate {isDriver && <span className="driver-badge">Driver</span>}
         </div>
 
         <div className="nav-buttons">
@@ -71,10 +80,16 @@ function App() {
 
       {page === "home" && <Home setPage={setPage} />}
       {page === "services" && <Services setPage={setPage} />}
-      {page === "login" && <Login setPage={setPage} setUser={setUser} />}
+      {page === "login" && <Login setPage={setPage} setUser={setUser} setUserType={setUserType} />}
       {page === "register" && <Register setPage={setPage} />}
+      {page === "forgot-password" && <ForgotPassword setPage={setPage} />}
+      {page === "driver-login" && <DriverLogin setPage={setPage} setUser={setUser} setUserType={setUserType} />}
+      {page === "driver-register" && <DriverRegister setPage={setPage} />}
       {page === "dashboard" && (
         <RideDashboard user={user} onLogout={handleLogout} />
+      )}
+      {page === "driver-dashboard" && (
+        <DriverDashboard user={user} onLogout={handleLogout} />
       )}
     </div>
   );
@@ -102,8 +117,8 @@ function Home({ setPage }) {
           <button className="primary-btn" onClick={() => setPage("login")}>
             Book Ride Now
           </button>
-          <button className="secondary-btn" onClick={() => setPage("services")}>
-            Our Services
+          <button className="secondary-btn" onClick={() => setPage("driver-login")}>
+            Driver Partner Login
           </button>
         </div>
 
@@ -182,7 +197,7 @@ function Services({ setPage }) {
   );
 }
 
-function Login({ setPage, setUser }) {
+function Login({ setPage, setUser, setUserType }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
@@ -199,7 +214,9 @@ function Login({ setPage, setUser }) {
       const data = await api.login({ email, password });
       localStorage.setItem("token", data.access_token);
       localStorage.setItem("user", JSON.stringify(data.user));
+      localStorage.setItem("userType", "user");
       setUser(data.user);
+      setUserType("user");
       setPage("dashboard");
     } catch (err) {
       setMessage(err.message || "Backend server not connected");
@@ -239,6 +256,10 @@ function Login({ setPage, setUser }) {
           />
         </div>
 
+        <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "20px", fontSize: "14px" }}>
+            <span style={{ color: "#2196f3", cursor: "pointer" }} onClick={() => setPage("forgot-password")}>Forgot Password?</span>
+        </div>
+
         <button className="auth-submit" onClick={loginUser} disabled={loading}>
           {loading && <span className="loading-spinner" />}
           {loading ? "Logging in..." : "Login"}
@@ -253,9 +274,77 @@ function Login({ setPage, setUser }) {
         <p className="switch-text">
           New user? <span onClick={() => setPage("register")}>Create account</span>
         </p>
+        <p className="switch-text">
+            Are you a driver? <span onClick={() => setPage("driver-login")}>Driver login</span>
+        </p>
       </div>
     </section>
   );
+}
+
+function ForgotPassword({ setPage }) {
+    const [email, setEmail] = useState("");
+    const [otp, setOtp] = useState("");
+    const [step, setStep] = useState(1); // 1: email, 2: otp
+    const [message, setMessage] = useState("");
+    const [loading, setLoading] = useState(false);
+
+    const handleSendOtp = async () => {
+        if (!email) return setMessage("Enter email");
+        setLoading(true);
+        try {
+            await api.forgotPassword(email);
+            setStep(2);
+            setMessage("OTP sent to your email");
+        } catch (err) {
+            setMessage(err.message);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleVerifyOtp = async () => {
+        if (!otp) return setMessage("Enter OTP");
+        setLoading(true);
+        try {
+            await api.verifyOtp(email, otp);
+            setMessage("OTP verified! Redirecting to login...");
+            setTimeout(() => setPage("login"), 2000);
+        } catch (err) {
+            setMessage(err.message);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    return (
+        <section className="auth-page">
+            <div className="auth-card">
+                <button className="back-btn" onClick={() => setPage("login")}>← Back to Login</button>
+                <h2>Forgot Password</h2>
+                <p className="auth-subtitle">Verify your email with OTP</p>
+
+                {step === 1 ? (
+                    <div className="input-group">
+                        <label>Email Address</label>
+                        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
+                        <button className="auth-submit" onClick={handleSendOtp} disabled={loading} style={{ marginTop: "20px" }}>
+                            {loading ? "Sending..." : "Send OTP"}
+                        </button>
+                    </div>
+                ) : (
+                    <div className="input-group">
+                        <label>Enter OTP</label>
+                        <input type="text" value={otp} onChange={(e) => setOtp(e.target.value)} placeholder="6-digit OTP" />
+                        <button className="auth-submit" onClick={handleVerifyOtp} disabled={loading} style={{ marginTop: "20px" }}>
+                            {loading ? "Verifying..." : "Verify OTP"}
+                        </button>
+                    </div>
+                )}
+                {message && <p className="message">{message}</p>}
+            </div>
+        </section>
+    )
 }
 
 function Register({ setPage }) {
