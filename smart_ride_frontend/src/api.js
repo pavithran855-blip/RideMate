@@ -37,12 +37,52 @@ async function apiRequest(path, options = {}) {
 }
 
 export const api = {
+  // User APIs
   register: (body) =>
     apiRequest("/register", { method: "POST", body: JSON.stringify(body) }),
 
   login: (body) =>
     apiRequest("/login", { method: "POST", body: JSON.stringify(body) }),
 
+  forgotPassword: (email) =>
+    apiRequest(`/forgot-password?email=${encodeURIComponent(email)}`, { method: "POST" }),
+
+  verifyOtp: (email, otp) =>
+    apiRequest(`/verify-otp?email=${encodeURIComponent(email)}&otp=${encodeURIComponent(otp)}`, { method: "POST" }),
+
+  // Driver APIs
+  driverRegister: (body) =>
+    apiRequest("/driver/register", { method: "POST", body: JSON.stringify(body) }),
+
+  driverLogin: (body) =>
+    apiRequest("/driver/login", { method: "POST", body: JSON.stringify(body) }),
+
+  getDriverMe: () => apiRequest("/driver/me"),
+
+  updateDriverAvailability: (is_online) =>
+    apiRequest("/driver/availability", {
+      method: "PATCH",
+      body: JSON.stringify({ is_online }),
+    }),
+
+  updateDriverLocation: (lat, lng) =>
+    apiRequest("/driver/location", {
+      method: "PATCH",
+      body: JSON.stringify({ lat, lng }),
+    }),
+
+  getDriverRides: () => apiRequest("/driver/rides"),
+
+  acceptRide: (rideId) =>
+    apiRequest(`/driver/rides/${rideId}/accept`, { method: "POST" }),
+
+  rejectRide: (rideId) =>
+    apiRequest(`/driver/rides/${rideId}/reject`, { method: "POST" }),
+
+  completeRide: (rideId) =>
+    apiRequest(`/driver/rides/${rideId}/complete`, { method: "POST" }),
+
+  // Common APIs
   getPlaces: (q = "") =>
     apiRequest(`/places?q=${encodeURIComponent(q)}`),
 

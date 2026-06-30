@@ -24,7 +24,9 @@ def _user_response(user: User) -> UserResponse:
 
 
 def _token_response(user: User, message: str) -> TokenResponse:
-    access_token = create_access_token(data={"sub": user.email, "user_id": user.id})
+    access_token = create_access_token(
+        data={"sub": user.email, "user_id": user.id, "role": "user"}
+    )
     return TokenResponse(
         message=message,
         access_token=access_token,
